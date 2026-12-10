@@ -47,6 +47,11 @@ else:
             else:
                 st.success("Prediction: HAM (Normal message)")
 
+            # Only some classifiers (e.g. Logistic Regression) give probabilities.
+            if hasattr(model, "predict_proba"):
+                spam_probability = float(model.predict_proba([message])[0][1])
+                st.progress(spam_probability, text=f"Spam probability: {spam_probability:.1%}")
+
             st.caption(
                 "This is an automated model prediction, not a guarantee "
                 "that a message or link is safe."

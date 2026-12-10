@@ -2,7 +2,7 @@ import time
 import joblib
 import pandas as pd
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
@@ -11,11 +11,11 @@ from sklearn.svm import LinearSVC
 from sklearn.metrics import classification_report
 
 from src.config import (
-    RANDOM_STATE, MAX_FEATURES, NGRAM_RANGE,
+    RANDOM_STATE, TEST_SIZE, CV_FOLDS, MAX_FEATURES, NGRAM_RANGE, TOKEN_PATTERN,
     MODEL_DIR, PROCESSED_DATA_DIR, FIGURE_DIR
 )
 from src.data_loader import load_dataset
-from src.preprocessing import prepare_features
+from src.preprocessing import prepare_features, clean_text
 from src.evaluate import calculate_metrics, save_confusion_matrix
 
 
@@ -37,6 +37,8 @@ def build_models():
 def make_pipeline(classifier):
     return Pipeline([
         ("tfidf", TfidfVectorizer(
+            preprocessor=clean_text,
+            token_pattern=TOKEN_PATTERN,
             max_features=MAX_FEATURES,
             ngram_range=NGRAM_RANGE,
             sublinear_tf=True,
@@ -52,64 +54,58 @@ def main():
 
     df = load_dataset()
     X, y = prepare_features(df)
+    print(f"Messages after de-duplication: {len(df)}")
 
-    # 70% train, 15% validation, 15% untouched test.
-    X_train_val, X_test, y_train_val, y_test = train_test_split(
+    # 85% for model selection (cross-validation), 15% untouched test set.
+    X_dev, X_test, y_dev, y_test = train_test_split(
         X, y,
-        test_size=0.15,
+        test_size=TEST_SIZE,
         random_state=RANDOM_STATE,
         stratify=y,
     )
-    X_train, X_val, y_train, y_val = train_test_split(
-        X_train_val, y_train_val,
-        test_size=(0.15 / 0.85),
-        random_state=RANDOM_STATE,
-        stratify=y_train_val,
-    )
 
-    validation_results = []
+    # Select the model with stratified CV on the development set only.
+    # The vectorizer is inside the pipeline, so it is re-fitted per fold.
+    cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+    scoring = {
+        "accuracy": "accuracy",
+        "precision": "precision",
+        "recall": "recall",
+        "f1_score": "f1",
+    }
+
+    rows = []
     best_f1 = -1.0
     best_name = None
 
-    # Select the model using validation data only.
     for name, classifier in build_models().items():
-        pipeline = make_pipeline(classifier)
-
         start = time.perf_counter()
-        pipeline.fit(X_train, y_train)
-        training_seconds = time.perf_counter() - start
+        scores = cross_validate(
+            make_pipeline(classifier), X_dev, y_dev, cv=cv, scoring=scoring
+        )
+        elapsed = time.perf_counter() - start
 
-        val_predictions = pipeline.predict(X_val)
-        metrics = calculate_metrics(y_val, val_predictions)
-        metrics["model"] = name
-        metrics["training_seconds"] = training_seconds
-        validation_results.append(metrics)
+        row = {"model": name}
+        for metric in scoring:
+            values = scores[f"test_{metric}"]
+            row[metric] = values.mean()
+            row[f"{metric}_std"] = values.std()
+        row["cv_seconds"] = elapsed
+        rows.append(row)
 
-        print(f"\n=== Validation: {name} ===")
-        print(classification_report(
-            y_val,
-            val_predictions,
-            target_names=["Ham", "Spam"],
-            zero_division=0,
-        ))
+        print(f"\n=== {CV_FOLDS}-fold CV: {name} ===")
+        print(f"F1 (Spam): {row['f1_score']:.4f} +/- {row['f1_score_std']:.4f}")
 
-        if metrics["f1_score"] > best_f1:
-            best_f1 = metrics["f1_score"]
+        if row["f1_score"] > best_f1:
+            best_f1 = row["f1_score"]
             best_name = name
 
-    validation_df = pd.DataFrame(validation_results)
-    validation_df = validation_df[
-        ["model", "accuracy", "precision", "recall",
-         "f1_score", "training_seconds"]
-    ]
-    validation_df.to_csv(
-        PROCESSED_DATA_DIR / "validation_model_comparison.csv",
-        index=False,
-    )
+    cv_df = pd.DataFrame(rows)
+    cv_df.to_csv(PROCESSED_DATA_DIR / "cv_model_comparison.csv", index=False)
 
-    # Refit the selected model on train + validation, then test once.
+    # Refit the selected model on the whole development set, then test once.
     final_model = make_pipeline(build_models()[best_name])
-    final_model.fit(X_train_val, y_train_val)
+    final_model.fit(X_dev, y_dev)
     test_predictions = final_model.predict(X_test)
     test_metrics = calculate_metrics(y_test, test_predictions)
 
@@ -129,8 +125,9 @@ def main():
     }])
     test_df.to_csv(PROCESSED_DATA_DIR / "final_test_metrics.csv", index=False)
 
-    print("\nValidation comparison:")
-    print(validation_df.to_string(index=False))
+    print("\nCross-validation comparison (mean over folds):")
+    print(cv_df[["model", "accuracy", "precision", "recall", "f1_score",
+                 "f1_score_std"]].to_string(index=False))
     print("\nSelected model:", best_name)
     print("\nFinal held-out test metrics:")
     print(test_df.to_string(index=False))

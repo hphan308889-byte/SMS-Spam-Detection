@@ -7,9 +7,12 @@ MODEL_DIR = PROJECT_ROOT / "models"
 FIGURE_DIR = PROJECT_ROOT / "reports" / "figures"
 
 RANDOM_STATE = 42
-TEST_SIZE = 0.20
+TEST_SIZE = 0.15   # held-out test set, touched only once at the end
+CV_FOLDS = 5       # stratified CV on the remaining 85% for model selection
 MAX_FEATURES = 5000
 NGRAM_RANGE = (1, 2)
+# Words (including 1-character ones) plus symbols that are strong spam cues.
+TOKEN_PATTERN = r"(?u)\b\w+\b|[£$€!%]"
 
 # The loader checks these names in order.
 DEFAULT_DATA_CANDIDATES = [

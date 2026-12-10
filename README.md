@@ -40,13 +40,12 @@ Bộ dữ liệu gồm khoảng 5.574 tin nhắn SMS, được chia thành hai n
 - `ham`: Tin nhắn bình thường.
 - `spam`: Tin nhắn rác.
 
-Dữ liệu được chia thành ba tập:
+Các tin nhắn trùng lặp được loại bỏ khi nạp dữ liệu (tin trùng nội dung nhưng khác nhãn bị loại hoàn toàn) để tránh cùng một tin xuất hiện ở cả tập huấn luyện và tập kiểm tra.
 
-- 70% Training set.
-- 15% Validation set.
-- 15% Test set.
+Dữ liệu được chia thành hai phần:
 
-Tập Test được giữ riêng để đánh giá mô hình cuối cùng, không sử dụng trong quá trình lựa chọn mô hình.
+- 85% Development set: dùng để chọn mô hình bằng 5-fold Stratified Cross-Validation.
+- 15% Test set: được giữ riêng, chỉ dùng một lần để đánh giá mô hình cuối cùng.
 
 **Lưu ý:** Người dùng cần tải bộ dữ liệu và đặt file `SMSSpamCollection` vào thư mục `data/raw/`. Dataset không được đưa lên GitHub.
 
@@ -58,8 +57,8 @@ Quy trình thực hiện dự án gồm các bước:
 2. Tiền xử lý nội dung tin nhắn.
 3. Chuyển đổi văn bản thành vector số bằng TF-IDF.
 4. Huấn luyện ba mô hình Machine Learning.
-5. So sánh mô hình dựa trên tập Validation.
-6. Đánh giá mô hình được lựa chọn trên tập Test.
+5. So sánh mô hình bằng 5-fold Stratified Cross-Validation trên Development set.
+6. Huấn luyện lại mô hình được chọn trên toàn bộ Development set và đánh giá một lần trên tập Test.
 7. Xây dựng ứng dụng demo bằng Streamlit.
 
 ### Các thuật toán được sử dụng
@@ -78,39 +77,34 @@ Thuật toán tìm ranh giới phân chia giữa hai nhóm dữ liệu, phù h�
 
 ## 5. Kết quả thực nghiệm
 
-### 5.1. So sánh mô hình trên Validation
+> **Lưu ý:** Quy trình đã được cập nhật (loại bỏ tin trùng lặp, chọn mô hình bằng cross-validation, giữ lại dấu câu/ký hiệu như `£`, `$`, `!` khi tách từ). Các con số cũ không còn áp dụng. Hãy chạy `python -m src.train` và điền kết quả mới vào các bảng dưới đây.
 
-Kết quả thực nghiệm của nhóm:
+### 5.1. So sánh mô hình bằng 5-fold Cross-Validation
 
-| Mô hình | Accuracy | Precision (Spam) | Recall (Spam) | F1-score (Spam) |
-|---|---:|---:|---:|---:|
-| Naive Bayes | 97.85% | 100.00% | 83.93% | 91.26% |
-| Logistic Regression | 98.92% | 95.58% | 96.43% | 96.00% |
-| Linear SVM | 98.92% | 96.40% | 95.54% | 95.96% |
+Kết quả được lưu tại `data/processed/cv_model_comparison.csv` (trung bình và độ lệch chuẩn qua các fold).
 
-Logistic Regression được lựa chọn vì có F1-score cao nhất trên tập Validation.
+| Mô hình             | Accuracy | Precision (Spam) | Recall (Spam) | F1-score (Spam) |
+| ------------------- | -------- | ---------------- | ------------- | --------------- |
+| Naive Bayes         | _chưa chạy lại_ | | | |
+| Logistic Regression | _chưa chạy lại_ | | | |
+| Linear SVM          | _chưa chạy lại_ | | | |
+
+Mô hình có F1-score (Spam) trung bình cao nhất được chọn tự động.
 
 ### 5.2. Đánh giá mô hình trên Test
 
-Mô hình được lựa chọn là **Logistic Regression**.
+Kết quả được lưu tại `data/processed/final_test_metrics.csv`.
 
-Kết quả đánh giá cuối cùng:
-
-| Chỉ số | Kết quả |
-|---|---:|
-| Accuracy | 98.33% |
-| Precision (Spam) | 95.37% |
-| Recall (Spam) | 91.96% |
-| F1-score (Spam) | 93.64% |
+| Chỉ số           | Kết quả |
+| ---------------- | ------- |
+| Accuracy         | _chưa chạy lại_ |
+| Precision (Spam) | _chưa chạy lại_ |
+| Recall (Spam)    | _chưa chạy lại_ |
+| F1-score (Spam)  | _chưa chạy lại_ |
 
 ### Nhận xét
 
-- Mô hình đạt Accuracy 98.33% trên tập Test.
-- Precision của lớp Spam đạt 95.37%, cho thấy phần lớn tin nhắn được dự đoán là Spam thực sự thuộc nhóm Spam.
-- Recall đạt 91.96%, nghĩa là mô hình phát hiện được phần lớn tin nhắn Spam.
-- F1-score đạt 93.64%, thể hiện sự cân bằng tương đối tốt giữa Precision và Recall.
-
-Kết quả cho thấy Logistic Regression hoạt động hiệu quả trên bộ dữ liệu được sử dụng. Tuy nhiên, mô hình vẫn có thể phân loại sai một số tin nhắn mới hoặc có cách diễn đạt khác biệt so với dữ liệu huấn luyện.
+Sau khi có số liệu mới, hãy nhận xét dựa trên kết quả thực tế. Nếu các mô hình chênh nhau nhỏ hơn độ lệch chuẩn giữa các fold thì sự khác biệt đó không có ý nghĩa thống kê.
 
 ## 6. Cài đặt và chạy dự án
 
@@ -179,7 +173,9 @@ Sau khi chạy thành công, mô hình tốt nhất và các kết quả đánh 
 streamlit run app/app.py
 ```
 
-Ứng dụng cho phép người dùng nhập nội dung tin nhắn và nhận dự đoán Spam hoặc Ham.
+Ứng dụng cho phép người dùng nhập nội dung tin nhắn và nhận dự đoán Spam hoặc Ham (kèm xác suất Spam nếu mô hình được chọn hỗ trợ, ví dụ Logistic Regression).
+
+Chạy kiểm thử: `pytest`.
 
 ## 7. Cấu trúc dự án
 
@@ -203,7 +199,9 @@ SMS-Spam-Detection/
 │   ├── train.py
 │   └── evaluate.py
 ├── tests/
-│   └── test_preprocessing.py
+│   ├── test_preprocessing.py
+│   └── test_pipeline.py
+├── conftest.py
 ├── .gitignore
 ├── requirements.txt
 ├── TEAM_TASKS.md

@@ -17,7 +17,7 @@
 - [ ] Explain Naive Bayes, Logistic Regression, and Linear SVM
 - [ ] Record metrics and confusion matrices
 - [ ] Analyze false positives and false negatives
-- [ ] For final evaluation, select models using validation/CV, not test results
+- [x] For final evaluation, select models using CV, not test results (done in `src/train.py`)
 
 ## Member 4 — Application & Presentation
 - [ ] Run `streamlit run app/app.py`

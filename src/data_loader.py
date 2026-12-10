@@ -60,4 +60,10 @@ def load_dataset(path: str | Path | None = None) -> pd.DataFrame:
     if df.empty:
         raise ValueError("No valid ham/spam rows found in the dataset.")
 
+    # The UCI data contains many repeated messages. Keeping them would let the
+    # same text land in both train and test and inflate the metrics.
+    df = df.drop_duplicates(subset=["label", "message"])
+    # Messages that appear with conflicting labels are ambiguous: drop them.
+    df = df[~df.duplicated(subset=["message"], keep=False)]
+
     return df.reset_index(drop=True)
