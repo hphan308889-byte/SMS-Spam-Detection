@@ -26,13 +26,22 @@ def load_dataset(path: str | Path | None = None) -> pd.DataFrame:
 
     # UCI original format: label<TAB>message, without a header.
     if file_path.name == "SMSSpamCollection":
-        df = pd.read_csv(
-            file_path,
-            sep="\t",
-            header=None,
-            names=["label", "message"],
-            encoding="utf-8",
-        )
+        try:
+            df = pd.read_csv(
+                file_path,
+                sep="\t",
+                header=None,
+                names=["label", "message"],
+                encoding="utf-8",
+            )
+        except UnicodeDecodeError:
+            df = pd.read_csv(
+                file_path,
+                sep="\t",
+                header=None,
+                names=["label", "message"],
+                encoding="latin-1",
+            )
     else:
         # Common Kaggle CSV format uses v1/v2 and may include extra columns.
         try:
